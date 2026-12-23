@@ -129,8 +129,10 @@ void loop() {
     if (r.n && millis() - r.last > 20) handle(r);
   }
   if (dirty) { dirty = false; advertise(); }
+#ifndef S400_PROBE   // the "probe" build stays awake for finding the pads
   uint32_t now = millis();
   if (now - lastActivity > IDLE_MS) goToSleep("idle");
   if (endAt && now - endAt > ADV_AFTER_END_MS && now - lastActivity > ADV_AFTER_END_MS) goToSleep("session end");
+#endif
   delay(2);
 }

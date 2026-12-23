@@ -48,16 +48,39 @@ closing.
 
 ![Component side](docs/img/component-side.jpg)
 
-Six unlabelled round pads sit above the Chipsea. Two of them carry the UART:
+Six unlabelled round pads sit above the Chipsea, and two of them carry the UART. One of them is
+known: the **left pad of the upper pair** (circled below). The other one is one of the remaining
+five.
 
-![Pads above the Chipsea](docs/img/chipsea-pads.jpg)
+![Pads above the Chipsea](docs/img/chipsea-pads-annotated.jpg)
 
-To find which pad is which, put a logic analyzer on all six and power the scale on. Within the
-first 3 s both UART pads show short bursts at 115200 baud. The Chipsea TX sends frames starting
-with `0A`, the module TX frames starting with `A0`. A third pad goes high for about 0.5 s during
-boot. The other three never toggled. The four test points next to the module (`3V3_BLE`,
-`GND_BLE` and two unlabelled ones) were silent in operation, but `3V3_BLE` and `GND_BLE` are
-handy for power.
+### Help wanted: which pad is the second one?
+
+Confession from the human: I soldered wires to all six pads, the AI figured out from the logic
+analyzer which two were the UART, and nobody wrote down which wire went to which pad. The scale
+is glued and clipped back together now, and I'm too lazy to open it again. Sorry! Only the
+upper-left one is known, and it isn't even recorded whether it's the Chipsea TX or the module TX.
+There's an [issue](https://github.com/stoeppke/xiaomi-s400-bthome/issues/1) for it. If you open
+your scale, please tell us.
+
+You don't need a logic analyzer for this. Any ESP32 can find the pads, because the protocol
+below is known:
+
+1. Flash the `probe` environment (`pio run -e probe -t upload`). It is the normal firmware but
+   never sleeps, and it prints every frame it sees on D0 (`MCU`) and D1 (`BLE`) on USB serial.
+2. Keep the ESP on USB. Connect its GND to `GND_BLE` and leave its 3V3 unconnected. Put the scale's
+   batteries in.
+3. Start `pio device monitor -e probe` and hold a wire from D0 against one pad at a time while
+   somebody presses on the scale. Weight frames come every 0.7 s while it's loaded, so you have
+   time.
+4. Lines like `MCU ok 0A 08 02 …` mean that pad is the **Chipsea TX** (the one you need). If the
+   frames start with `A0`, you're on the **module TX**: wire that one to D1, or leave it out, it
+   is optional. Garbage or nothing means a wrong pad. The pads are 3.3 V logic, so they're safe to
+   touch with an ESP input.
+
+The other three pads (one goes high for about 0.5 s at boot) are probably the Chipsea's
+programming interface. If someone finds out more, for example a heart-rate frame or what the
+boot line does, PRs are welcome.
 
 ![BLE module and test points](docs/img/ble-module.jpg)
 
@@ -72,7 +95,7 @@ black/red/white, load cell white/red/black, FVL yellow, FIL green.
 
 | XIAO pin | Scale |
 |---|---|
-| D0 | Chipsea TX pad (frames `0A …`) |
+| D0 | Chipsea TX pad (frames `0A …`), see [which pad](#help-wanted-which-pad-is-the-second-one) |
 | D1 | module TX pad (frames `A0 …`), optional, only logged |
 | GND | `GND_BLE` |
 | 3V3 | `3V3_BLE` |
@@ -109,7 +132,8 @@ of power-on, it takes the load as zero.
 
 `firmware/` is a PlatformIO project for the Arduino core. Build and flash with
 `pio run -t upload`, environment `xiao_c6` by default. If the XIAO is already asleep, hold B, tap
-R and release B to enter the bootloader.
+R and release B to enter the bootloader. The `probe` environment is the same firmware without
+sleep, for finding the pads (see above).
 
 What it does:
 
